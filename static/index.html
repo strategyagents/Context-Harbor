@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini File Search</title>
+  <style>
+    /* shadcn-inspired design system */
+    :root {
+      --background: 0 0% 100%;
+      --foreground: 222.2 84% 4.9%;
+      --card: 0 0% 100%;
+      --card-foreground: 222.2 84% 4.9%;
+      --popover: 0 0% 100%;
+      --popover-foreground: 222.2 84% 4.9%;
+      --primary: 257.3 61.3% 52.4%;
+      --primary-foreground: 210 40% 98%;
+      --secondary: 210 40% 96.1%;
+      --secondary-foreground: 222.2 47.4% 11.2%;
+      --muted: 210 40% 96.1%;
+      --muted-foreground: 215.4 16.3% 46.9%;
+      --accent: 210 40% 96.1%;
+      --accent-foreground: 222.2 47.4% 11.2%;
+      --destructive: 0 84.2% 60.2%;
+      --destructive-foreground: 210 40% 98%;
+      --border: 214.3 31.8% 91.4%;
+      --input: 214.3 31.8% 91.4%;
+      --ring: 221.2 83.2% 53.3%;
+      --radius: 0.5rem;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-width: 0;
+      border-style: solid;
+      border-color: hsl(var(--border));
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    header {
+      padding: 3rem 2rem 2rem;
+      background: hsl(var(--background));
+      border-bottom-width: 1px;
+      margin-bottom: 2rem;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 1rem;
+    }
+    /* shadcn Badge */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-radius: 9999px;
+      padding: 0.25rem 0.625rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      transition: all 0.2s;
+      border-width: 1px;
+      background: hsl(var(--secondary));
+      color: hsl(var(--secondary-foreground));
+      border-color: transparent;
+    }
+    h1 {
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 0.5rem;
+      color: hsl(var(--foreground));
+    }
+    .lede {
+      max-width: 100%;
+      color: hsl(var(--muted-foreground));
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+    main {
+      padding: 0 2rem 3rem;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+      flex: 1;
+    }
+    .section-grid {
+      display: grid;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    @media (min-width: 768px) {
+      .section-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    @media (min-width: 1024px) {
+      .section-grid {
+        gap: 2rem;
+      }
+    }
+    /* shadcn Card */
+    .card {
+      background: hsl(var(--card));
+      color: hsl(var(--card-foreground));
+      border-radius: var(--radius);
+      border-width: 1px;
+      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      transition: all 0.2s;
+    }
+    .card-header {
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.2s;
+      border-bottom-width: 1px;
+    }
+    .card-header:hover {
+      background: hsl(var(--accent));
+    }
+    .card-header h2 {
+      font-size: 1.125rem;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .card-icon {
+      font-size: 1.25rem;
+      opacity: 0.7;
+    }
+    /* shadcn Collapsible */
+    .collapse-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      height: 2rem;
+      width: 2rem;
+      color: hsl(var(--muted-foreground));
+      transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s;
+      border-radius: calc(var(--radius) - 2px);
+    }
+    .collapse-toggle:hover {
+      background: hsl(var(--muted));
+    }
+    .collapse-toggle.collapsed {
+      transform: rotate(-90deg);
+    }
+    .card-body {
+      padding: 1.5rem;
+      max-height: 2000px;
+      overflow: hidden;
+      transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                  padding 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                  opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      opacity: 1;
+    }
+    .card-body.collapsed {
+      max-height: 0;
+      padding: 0 1.5rem;
+      opacity: 0;
+    }
+    .full-width {
+      grid-column: 1 / -1;
+    }
+    /* shadcn Label */
+    label {
+      display: block;
+      margin-bottom: 0.5rem;
+      color: hsl(var(--foreground));
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1;
+    }
+    /* shadcn Input */
+    input, select, textarea {
+      width: 100%;
+      display: flex;
+      height: 2.5rem;
+      border-radius: calc(var(--radius) - 2px);
+      border-width: 1px;
+      background: hsl(var(--background));
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+      color: hsl(var(--foreground));
+      transition: all 0.2s;
+      margin-bottom: 1rem;
+    }
+    input::placeholder, textarea::placeholder {
+      color: hsl(var(--muted-foreground));
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: hsl(var(--ring));
+      box-shadow: 0 0 0 3px hsl(var(--ring) / 0.1);
+    }
+    input:disabled, select:disabled, textarea:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+    select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+      background-position: right 0.5rem center;
+      background-repeat: no-repeat;
+      background-size: 1.5em 1.5em;
+      padding-right: 2.5rem;
+    }
+    textarea {
+      min-height: 5rem;
+      resize: vertical;
+      height: auto;
+    }
+    input[type="file"] {
+      padding: 0.5rem;
+      height: auto;
+    }
+    input[type="file"]::file-selector-button {
+      margin-right: 0.75rem;
+      padding: 0.375rem 0.75rem;
+      border-radius: calc(var(--radius) - 4px);
+      border-width: 1px;
+      background: hsl(var(--secondary));
+      color: hsl(var(--secondary-foreground));
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    input[type="file"]::file-selector-button:hover {
+      background: hsl(var(--secondary) / 0.8);
+    }
+    /* shadcn Button */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border-radius: calc(var(--radius) - 2px);
+      font-size: 0.875rem;
+      font-weight: 500;
+      height: 2.5rem;
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      width: 100%;
+      white-space: nowrap;
+      border-width: 1px;
+      border-color: transparent;
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+    .btn:hover {
+      background: hsl(var(--primary) / 0.9);
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+    .btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px hsl(var(--ring) / 0.2);
+    }
+    .btn:disabled {
+      pointer-events: none;
+      opacity: 0.5;
+    }
+    .btn.secondary {
+      background: hsl(var(--secondary));
+      color: hsl(var(--secondary-foreground));
+      box-shadow: none;
+    }
+    .btn.secondary:hover {
+      background: hsl(var(--secondary) / 0.8);
+    }
+    .btn.outline {
+      border-color: hsl(var(--input));
+      background: hsl(var(--background));
+      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+    .btn.outline:hover {
+      background: hsl(var(--accent));
+      color: hsl(var(--accent-foreground));
+    }
+    .btn.destructive {
+      background: hsl(var(--destructive));
+      color: hsl(var(--destructive-foreground));
+    }
+    .btn.destructive:hover {
+      background: hsl(var(--destructive) / 0.9);
+    }
+    .stack {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.75rem;
+    }
+    /* shadcn Badge as Pill */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-radius: 9999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      transition: all 0.2s;
+      border-width: 1px;
+      background: hsl(var(--secondary));
+      color: hsl(var(--secondary-foreground));
+      border-color: transparent;
+    }
+    .pill:hover {
+      background: hsl(var(--secondary) / 0.8);
+    }
+    .pill .delete {
+      background: transparent;
+      border: none;
+      color: hsl(var(--destructive));
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 0;
+      margin-left: 0.25rem;
+      line-height: 1;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 1rem;
+      width: 1rem;
+      border-radius: 9999px;
+    }
+    .pill .delete:hover {
+      background: hsl(var(--destructive) / 0.1);
+      transform: scale(1.1);
+    }
+    /* Answer display area */
+    #answer {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: calc(var(--radius) - 2px);
+      background: hsl(var(--muted));
+      border-width: 1px;
+      min-height: 100px;
+      white-space: pre-wrap;
+      font-size: 0.875rem;
+      line-height: 1.7;
+      color: hsl(var(--foreground));
+      position: relative;
+    }
+    .answer-container {
+      position: relative;
+    }
+    .copy-button, .clear-button {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: calc(var(--radius) - 2px);
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--input));
+      color: hsl(var(--foreground));
+      cursor: pointer;
+      transition: all 0.2s;
+      z-index: 10;
+    }
+    .copy-button:hover, .clear-button:hover {
+      background: hsl(var(--accent));
+      border-color: hsl(var(--ring));
+    }
+    .copy-button:active, .clear-button:active {
+      transform: scale(0.95);
+    }
+    .input-wrapper {
+      position: relative;
+    }
+    .clear-button {
+      top: 0.5rem;
+    }
+    textarea:focus + .clear-button {
+      opacity: 1;
+    }
+    textarea:not(:focus):placeholder-shown + .clear-button {
+      opacity: 0.5;
+    }
+    .references {
+      margin-top: 1rem;
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .references-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: hsl(var(--muted-foreground));
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    /* shadcn Alert-style status */
+    .status {
+      color: hsl(var(--muted-foreground));
+      font-size: 0.875rem;
+      margin-top: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-radius: calc(var(--radius) - 2px);
+      background: hsl(var(--muted));
+      border-width: 1px;
+      line-height: 1.5;
+    }
+    .status:empty {
+      display: none;
+    }
+    .error {
+      color: hsl(var(--destructive-foreground));
+      background: hsl(var(--destructive) / 0.1);
+      border-color: hsl(var(--destructive) / 0.3);
+    }
+    .row {
+      display: grid;
+      gap: 1rem;
+    }
+    @media (min-width: 640px) {
+      .row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .form-group {
+      margin-bottom: 0.25rem;
+    }
+    .collection-header {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: hsl(var(--muted-foreground));
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.75rem;
+    }
+    footer {
+      padding: 2rem 1.5rem 3rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted));
+    }
+    .footer-logo {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .footer-logo img {
+      height: 48px;
+      width: auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="badge">Gemini File Search</div>
+      <h1>Ground your answers on your own documents.</h1>
+      <p class="lede">Create collections, upload documents, and ask questions with Gemini retrieval. Everything runs in a lightweight FastAPI container.</p>
+      <p class="lede" style="margin-top: 0.75rem;">
+        Supported files: PDF, DOC/DOCX, RTF, TXT, MD, HTML, CSV, XLS/XLSX, TSV, ODS, PPTX, ODP, code files (PY, JS, JAVA, CPP, CS, PL, BAS, H), plus JSON, SQL, KML, SBV, WML. Max file size: 100 MB.
+      </p>
+    </div>
+  </header>
+  <main>
+    <div class="section-grid">
+      <section class="card">
+        <div class="card-header" onclick="toggleSection('collections')">
+          <h2>
+            <svg class="card-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            Collections
+          </h2>
+          <span class="collapse-toggle" id="collections-toggle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </div>
+        <div class="card-body" id="collections-body">
+          <div class="row">
+            <div class="form-group">
+              <label for="new-collection">Create Collection</label>
+              <input id="new-collection" placeholder="e.g., support-articles" />
+              <button class="btn" id="create-collection">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                Create
+              </button>
+            </div>
+            <div>
+              <div class="collection-header">Available Collections</div>
+              <div id="collection-list" class="stack"></div>
+            </div>
+          </div>
+          <div id="collections-status" class="status"></div>
+          <div id="documents-section" style="margin-top: 1.5rem; display: none;">
+            <div class="collection-header" id="documents-header">Documents</div>
+            <div id="documents-list" class="stack"></div>
+            <div id="documents-status" class="status"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header" onclick="toggleSection('upload')">
+          <h2>
+            <svg class="card-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            Upload Documents
+          </h2>
+          <span class="collapse-toggle" id="upload-toggle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </div>
+        <div class="card-body" id="upload-body">
+          <form id="upload-form">
+            <label for="upload-collection">Target Collection</label>
+            <select id="upload-collection" required></select>
+            <label for="file-input">Select Files</label>
+            <input id="file-input" type="file" multiple required />
+            <button class="btn" type="submit">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+              Upload & Index
+            </button>
+          </form>
+          <div id="upload-status" class="status"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card full-width">
+      <div class="card-header" style="cursor: default; border: none;">
+        <h2>
+          <svg class="card-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Ask a Question
+        </h2>
+      </div>
+      <div class="card-body">
+        <form id="ask-form">
+          <label for="ask-collection">Collection</label>
+          <select id="ask-collection" required></select>
+          <label for="question">Question</label>
+          <div class="input-wrapper">
+            <textarea id="question" placeholder="Ask about the uploaded docs..." required></textarea>
+            <button type="button" class="clear-button" id="clear-question" title="Clear question">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+          <button class="btn" type="submit">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            Ask Gemini
+          </button>
+        </form>
+        <div id="ask-status" class="status"></div>
+        <div class="answer-container">
+          <div id="answer"></div>
+          <button type="button" class="copy-button" id="copy-answer" title="Copy answer" style="display: none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2"/></svg>
+          </button>
+        </div>
+        <div id="refs-container"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Toggle section collapse
+    function toggleSection(section) {
+      const body = document.getElementById(`${section}-body`);
+      const toggle = document.getElementById(`${section}-toggle`);
+      body.classList.toggle('collapsed');
+      toggle.classList.toggle('collapsed');
+    }
+
+    const collectionList = document.getElementById("collection-list");
+    const collectionStatus = document.getElementById("collections-status");
+    const uploadSelect = document.getElementById("upload-collection");
+    const askSelect = document.getElementById("ask-collection");
+    const uploadStatus = document.getElementById("upload-status");
+    const askStatus = document.getElementById("ask-status");
+    const answer = document.getElementById("answer");
+    const refsContainer = document.getElementById("refs-container");
+    const documentsSection = document.getElementById("documents-section");
+    const documentsList = document.getElementById("documents-list");
+    const documentsHeader = document.getElementById("documents-header");
+    const documentsStatus = document.getElementById("documents-status");
+
+    async function loadCollections() {
+      collectionStatus.textContent = "Loading...";
+      collectionStatus.classList.remove("error");
+      try {
+        const res = await fetch("/api/collections");
+        const data = await res.json();
+        renderCollections(data.collections || []);
+        collectionStatus.textContent = "✓ Loaded";
+      } catch (err) {
+        collectionStatus.textContent = "✗ Failed to load collections";
+        collectionStatus.classList.add("error");
+        console.error(err);
+      }
+    }
+
+    async function loadDocuments(collectionId, collectionLabel) {
+      documentsSection.style.display = "block";
+      documentsHeader.textContent = `Documents in "${collectionLabel}"`;
+      documentsStatus.textContent = "Loading...";
+      documentsStatus.classList.remove("error");
+      documentsList.innerHTML = "";
+      
+      try {
+        const res = await fetch(`/api/collections/${encodeURIComponent(collectionId)}/documents`);
+        const data = await res.json();
+        const docs = data.documents || [];
+        
+        if (docs.length === 0) {
+          documentsList.innerHTML = "<div style='color: hsl(var(--muted-foreground)); font-size: 0.875rem;'>No documents in this collection yet</div>";
+          documentsStatus.textContent = "✓ No documents found";
+        } else {
+          docs.forEach((doc) => {
+            const docPill = document.createElement("span");
+            docPill.className = "pill";
+            docPill.textContent = doc.short_name || doc.display_name || doc.name || "Unknown";
+            docPill.title = doc.name || doc.uri || "";
+            documentsList.appendChild(docPill);
+          });
+          documentsStatus.textContent = `✓ Found ${docs.length} document${docs.length !== 1 ? 's' : ''}`;
+        }
+      } catch (err) {
+        documentsStatus.textContent = "✗ Failed to load documents";
+        documentsStatus.classList.add("error");
+        console.error(err);
+      }
+    }
+
+    function renderCollections(items) {
+      collectionList.innerHTML = "";
+      uploadSelect.innerHTML = "";
+      askSelect.innerHTML = "";
+      if (!items.length) {
+        collectionList.innerHTML = "<div style='color: var(--muted); font-size: 0.875rem;'>No collections yet</div>";
+        return;
+      }
+      items.forEach(({ id, label }) => {
+        const pill = document.createElement("span");
+        pill.className = "pill";
+        pill.style.cursor = "pointer";
+        pill.title = "Click to view documents";
+        const labelEl = document.createElement("span");
+        const labelText = label || id;
+        labelEl.textContent = labelText;
+        const del = document.createElement("button");
+        del.className = "delete";
+        del.title = "Delete collection";
+        del.textContent = "×";
+        del.onclick = async (e) => {
+          e.stopPropagation();
+          if (!confirm(`Delete collection "${labelText}"?`)) return;
+          collectionStatus.textContent = `Deleting...`;
+          collectionStatus.classList.remove("error");
+          try {
+            await fetch(`/api/collections/${encodeURIComponent(id)}`, { method: "DELETE" });
+            loadCollections();
+            collectionStatus.textContent = "✓ Deleted";
+          } catch (err) {
+            collectionStatus.textContent = "✗ Delete failed";
+            collectionStatus.classList.add("error");
+          }
+        };
+        pill.onclick = (e) => {
+          if (e.target !== del && !del.contains(e.target)) {
+            loadDocuments(id, labelText);
+          }
+        };
+        pill.appendChild(labelEl);
+        pill.appendChild(del);
+        collectionList.appendChild(pill);
+
+        const opt = document.createElement("option");
+        opt.value = id;
+        opt.textContent = labelText;
+        uploadSelect.appendChild(opt.cloneNode(true));
+        askSelect.appendChild(opt);
+      });
+    }
+
+    document.getElementById("create-collection").onclick = async () => {
+      const name = document.getElementById("new-collection").value.trim();
+      if (!name) return;
+      collectionStatus.textContent = "Creating...";
+      collectionStatus.classList.remove("error");
+      try {
+        await fetch("/api/collections", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ name })
+        });
+        collectionStatus.textContent = "✓ Created";
+        document.getElementById("new-collection").value = "";
+        loadCollections();
+      } catch (err) {
+        collectionStatus.textContent = "✗ Create failed";
+        collectionStatus.classList.add("error");
+      }
+    };
+
+    document.getElementById("upload-form").onsubmit = async (e) => {
+      e.preventDefault();
+      uploadStatus.textContent = "Uploading...";
+      uploadStatus.classList.remove("error");
+      const formData = new FormData();
+      const selectedCollection = uploadSelect.value;
+      formData.append("collection", selectedCollection);
+      const selected = document.getElementById("file-input").files;
+      if (!selected.length) return;
+      Array.from(selected).forEach((file) => formData.append("files", file));
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: formData });
+        const data = await res.json();
+        if (res.ok) {
+          const count = data.files?.length || 0;
+          uploadStatus.textContent = `✓ Uploaded ${count} file${count !== 1 ? 's' : ''}`;
+          document.getElementById("file-input").value = "";
+          // Refresh documents list if it's currently showing this collection
+          if (documentsSection.style.display !== "none") {
+            const collections = await fetch("/api/collections").then(r => r.json());
+            const collection = collections.collections?.find(c => c.id === selectedCollection || c.label === selectedCollection);
+            if (collection) {
+              loadDocuments(collection.id, collection.label || collection.id);
+            }
+          }
+        } else {
+          uploadStatus.textContent = `✗ ${data.detail || "Upload failed"}`;
+          uploadStatus.classList.add("error");
+        }
+      } catch (err) {
+        uploadStatus.textContent = "✗ Upload failed";
+        uploadStatus.classList.add("error");
+      }
+    };
+
+    // Clear question button
+    const questionInput = document.getElementById("question");
+    const clearButton = document.getElementById("clear-question");
+    
+    function updateClearButtonVisibility() {
+      if (questionInput.value.trim()) {
+        clearButton.style.display = "inline-flex";
+      } else {
+        clearButton.style.display = "none";
+      }
+    }
+    
+    questionInput.addEventListener("input", updateClearButtonVisibility);
+    questionInput.addEventListener("focus", updateClearButtonVisibility);
+    questionInput.addEventListener("blur", () => {
+      setTimeout(updateClearButtonVisibility, 100);
+    });
+    
+    clearButton.onclick = () => {
+      questionInput.value = "";
+      questionInput.focus();
+      updateClearButtonVisibility();
+    };
+    
+    // Initially hide clear button
+    clearButton.style.display = "none";
+
+    // Copy answer button
+    const copyButton = document.getElementById("copy-answer");
+    copyButton.onclick = async () => {
+      const answerText = answer.textContent;
+      if (!answerText) return;
+      
+      try {
+        await navigator.clipboard.writeText(answerText);
+        const originalTitle = copyButton.title;
+        copyButton.title = "Copied!";
+        copyButton.style.color = "hsl(var(--primary))";
+        setTimeout(() => {
+          copyButton.title = originalTitle;
+          copyButton.style.color = "";
+        }, 2000);
+      } catch (err) {
+        // Fallback for older browsers
+        const textArea = document.createElement("textarea");
+        textArea.value = answerText;
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+        document.body.appendChild(textArea);
+        textArea.select();
+        try {
+          document.execCommand("copy");
+          copyButton.title = "Copied!";
+          setTimeout(() => {
+            copyButton.title = "Copy answer";
+          }, 2000);
+        } catch (e) {
+          console.error("Failed to copy:", e);
+        }
+        document.body.removeChild(textArea);
+      }
+    };
+
+    document.getElementById("ask-form").onsubmit = async (e) => {
+      e.preventDefault();
+      answer.textContent = "";
+      refsContainer.innerHTML = "";
+      copyButton.style.display = "none";
+      updateClearButtonVisibility();
+      askStatus.textContent = "Thinking...";
+      askStatus.classList.remove("error");
+      try {
+        const payload = {
+          collection: askSelect.value,
+          question: document.getElementById("question").value.trim()
+        };
+        const res = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok) {
+          answer.textContent = data.answer || "(no text returned)";
+          // Show copy button if there's an answer
+          if (answer.textContent && answer.textContent !== "(no text returned)") {
+            copyButton.style.display = "inline-flex";
+          }
+          if (data.references && data.references.length > 0) {
+            const label = document.createElement("div");
+            label.className = "references-label";
+            label.textContent = "References";
+            refsContainer.appendChild(label);
+
+            const refs = document.createElement("div");
+            refs.className = "references";
+            data.references.forEach(ref => {
+              const pill = document.createElement("span");
+              pill.className = "pill";
+              pill.textContent = ref;
+              refs.appendChild(pill);
+            });
+            refsContainer.appendChild(refs);
+          }
+          askStatus.textContent = "✓ Complete";
+        } else {
+          askStatus.textContent = `✗ ${data.detail || data?.message || "Request failed"}`;
+          askStatus.classList.add("error");
+        }
+      } catch (err) {
+        askStatus.textContent = "✗ Request failed";
+        askStatus.classList.add("error");
+      }
+    };
+
+    loadCollections();
+  </script>
+
+  <footer>
+    <div class="footer-logo">
+      <a href="https://www.strategyagents.com" target="_blank" rel="noopener noreferrer">
+        <img src="https://s3.us-east-1.amazonaws.com/strategyagents.com/img/arrow/SA_logo+color.png" alt="Strategy Agents">
+      </a>
+    </div>
+  </footer>
+</body>
+</html>
